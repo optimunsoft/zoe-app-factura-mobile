@@ -153,13 +153,13 @@ class SalePaymentDetail {
     this.paymentDays,
   });
 
-  /// `forma` — `"1"` = contado.
+  /// `forma` — `"1"` = contado, `"2"` = crédito.
   final String paymentForm;
 
   /// `medios_pago`.
   final List<SalePaymentMethodLine> paymentMethods;
 
-  /// `dias_pago` — `null` cuando [paymentForm] es `"1"`.
+  /// `dias_pago` — `null` cuando [paymentForm] es `"1"` (obligatorio en crédito).
   final int? paymentDays;
 
   Map<String, dynamic> toJson() {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/auth/auth_controller.dart';
@@ -43,7 +44,12 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
   final Set<int> _lockedIds = {};
   final Map<int, double> _confirmedAmounts = {};
 
+  final TextEditingController _creditDaysCtrl = TextEditingController();
+  bool _isCredit = false;
+
   bool _isSubmitting = false;
+
+  int? get _creditDays => int.tryParse(_creditDaysCtrl.text.trim());
 
   @override
   void initState() {
@@ -65,6 +71,7 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
     for (final c in _controllers.values) {
       c.dispose();
     }
+    _creditDaysCtrl.dispose();
     super.dispose();
   }
 
@@ -185,9 +192,11 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
     required double amountDue,
   }) async {
     if (_isSubmitting) return;
-    if (pos.itemCount == 0 || _confirmedAmounts.isEmpty) return;
+    if (pos.itemCount == 0) return;
+    if (!_isCredit && _confirmedAmounts.isEmpty) return;
 
-    if (CurrencyFormat.toCents(_paid) < CurrencyFormat.toCents(amountDue)) {
+    if (!_isCredit &&
+        CurrencyFormat.toCents(_paid) < CurrencyFormat.toCents(amountDue)) {
       final methods = context.read<MethodPaymentsStore>().items;
       if (_mediosCompletosConFaltante(items: methods, amountDue: amountDue)) {
         await mostrarAlertaMediosCompletos(
@@ -198,6 +207,13 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
       }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('El monto pagado es insuficiente')),
+      );
+      return;
+    }
+
+    if (_isCredit && (_creditDays == null || _creditDays! <= 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ingresa los días de pago del crédito')),
       );
       return;
     }
@@ -236,6 +252,8 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
         notes: notes,
         generalWithholdingIds: _generalWithholdingIds,
         confirmedPayments: Map<int, double>.from(_confirmedAmounts),
+        isCredit: _isCredit,
+        creditDays: _creditDays,
       );
 
       final result = await salesStore.createSale(request);
@@ -317,8 +335,11 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
       bottomNavigationBar: PieResumenPago(
         isSubmitting: _isSubmitting,
         canComplete: pos.itemCount > 0 &&
-            _confirmedAmounts.isNotEmpty &&
-            CurrencyFormat.toCents(_paid) >= CurrencyFormat.toCents(amountDue),
+            (_isCredit
+                ? (_creditDays ?? 0) > 0
+                : _confirmedAmounts.isNotEmpty &&
+                    CurrencyFormat.toCents(_paid) >=
+                        CurrencyFormat.toCents(amountDue)),
         onComplete: () => _completeSale(pos, amountDue: amountDue),
       ),
     );
@@ -364,6 +385,43 @@ class _MediosPagoPageState extends State<MediosPagoPage> {
             emphasized: true,
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Contado')),
+                  ButtonSegment(value: true, label: Text('Crédito')),
+                ],
+                selected: {_isCredit},
+                onSelectionChanged: (s) =>
+                    setState(() => _isCredit = s.first),
+              ),
+              if (_isCredit) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _creditDaysCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(3),
+                  ],
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Días de pago *',
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_isCredit)
+          const Expanded(child: SizedBox.shrink())
+        else
         Expanded(
           child: PanelMediosPago(
             items: store.items,

@@ -5,7 +5,7 @@ import '../../../domain/models/cart_item.dart';
 import '../../../domain/models/customer.dart';
 import 'models/sales.models.dart';
 
-/// Arma [CreateSaleRequest] desde el estado del POS (contado / forma 1).
+/// Arma [CreateSaleRequest] desde el estado del POS (contado = 1, crédito = 2).
 abstract final class SaleRequestBuilder {
   static final DateFormat _dateFmt = DateFormat('yyyy-MM-dd HH:mm:ss');
 
@@ -16,6 +16,8 @@ abstract final class SaleRequestBuilder {
     required String notes,
     required List<int> generalWithholdingIds,
     required Map<int, double> confirmedPayments,
+    bool isCredit = false,
+    int? creditDays,
     DateTime? at,
   }) {
     final customerId = int.tryParse(customer.id);
@@ -25,28 +27,34 @@ abstract final class SaleRequestBuilder {
 
     final now = at ?? DateTime.now();
     final date = _dateFmt.format(now);
+    final days = isCredit ? (creditDays ?? 0) : null;
+    final dueDate =
+        days == null ? date : _dateFmt.format(now.add(Duration(days: days)));
 
     return CreateSaleRequest(
       branchId: branchId,
       customerId: customerId,
       email: customer.email,
       date: date,
-      dueDate: date,
+      dueDate: dueDate,
       notes: notes,
       generalWithholdings: generalWithholdingIds,
       products: pos.cart.map(_mapProductLine).toList(),
       paymentDetail: SalePaymentDetail(
-        paymentForm: '1',
-        paymentMethods: confirmedPayments.entries
-            .where((e) => e.value > 0)
-            .map(
-              (e) => SalePaymentMethodLine(
-                paymentMethodId: e.key,
-                amount: e.value,
-              ),
-            )
-            .toList(),
-        paymentDays: null,
+        paymentForm: isCredit ? '2' : '1',
+        // Crédito: medios_pago siempre vacío.
+        paymentMethods: isCredit
+            ? const <SalePaymentMethodLine>[]
+            : confirmedPayments.entries
+                .where((e) => e.value > 0)
+                .map(
+                  (e) => SalePaymentMethodLine(
+                    paymentMethodId: e.key,
+                    amount: e.value,
+                  ),
+                )
+                .toList(),
+        paymentDays: days,
       ),
       // Siempre sin restar retenciones: el backend las aplica con los IDs enviados.
       invoiceTotal: pos.total,

@@ -1,6 +1,6 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-/// Valores leídos de `.env` tras `dotenv.load()`.
+/// Valores leídos de `assets/env` tras `dotenv.load()`.
 abstract final class AppEnv {
   static late final String apiBaseUrl;
   static late final int apiTimeoutMs;

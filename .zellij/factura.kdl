@@ -1,0 +1,92 @@
+// Layout de Zellij para zoe-app-factura-mobile (POS Tienda a Tienda)
+//
+// Primera vez:   zellij --layout .zellij/factura.kdl attach --create factura
+// Volver luego:  zellij attach factura
+//
+// Pestañas:  1 claude · 2 run · 3 github · 4 tests · 5 logs
+// Cambiar de pestaña: Alt+← / Alt+→  (o Ctrl+t y el número)
+// Los paneles "start_suspended" arrancan al pulsar Enter sobre ellos.
+
+layout {
+    cwd "C:/Users/LEWIS/Documents/Empresa/zoe-app-factura-mobile"
+
+    default_tab_template {
+        pane size=1 borderless=true {
+            plugin location="zellij:tab-bar"
+        }
+        children
+        pane size=2 borderless=true {
+            plugin location="zellij:status-bar"
+        }
+    }
+
+    // ---------- 1. Claude Code ----------
+    // Claude a la izquierda, shell libre a la derecha para probar lo que propone.
+    tab name="claude" focus=true {
+        pane split_direction="vertical" {
+            pane name="claude" size="65%" focus=true command="powershell" {
+                args "-NoLogo" "-NoExit" "-Command" "if (Get-Command claude -ErrorAction SilentlyContinue) { claude } else { Write-Host 'Claude Code no esta instalado. Instalalo con:' -ForegroundColor Yellow; Write-Host '  irm https://claude.ai/install.ps1 | iex' }"
+            }
+            pane name="shell" command="powershell" {
+                args "-NoLogo"
+            }
+        }
+    }
+
+    // ---------- 2. Ejecutar el proyecto ----------
+    // flutter run: r = hot reload, R = hot restart, q = salir
+    tab name="run" {
+        pane split_direction="vertical" {
+            pane name="flutter run" size="65%" command="powershell" {
+                args "-NoLogo" "-NoExit" "-Command" "& 'C:/flutter/bin/flutter.bat' run"
+                start_suspended true
+            }
+            pane split_direction="horizontal" {
+                pane name="devices" command="powershell" {
+                    args "-NoLogo" "-NoExit" "-Command" "& 'C:/flutter/bin/flutter.bat' devices"
+                    start_suspended true
+                }
+                pane name="pub get" command="powershell" {
+                    args "-NoLogo" "-NoExit" "-Command" "& 'C:/flutter/bin/flutter.bat' pub get"
+                    start_suspended true
+                }
+            }
+        }
+    }
+
+    // ---------- 3. GitHub ----------
+    // Izquierda: lazygit si esta instalado (si no, git status + log).
+    // Derecha: gh (PRs / issues) si esta instalado.
+    tab name="github" {
+        pane split_direction="vertical" {
+            pane name="git" size="60%" focus=true command="powershell" {
+                args "-NoLogo" "-NoExit" "-Command" "if (Get-Command lazygit -ErrorAction SilentlyContinue) { lazygit } else { git status; git log --oneline --graph -15; Write-Host ''; Write-Host 'Tip: winget install JesseDuffield.lazygit  (interfaz visual de git)' -ForegroundColor DarkGray }"
+            }
+            pane name="gh" command="powershell" {
+                args "-NoLogo" "-NoExit" "-Command" "if (Get-Command gh -ErrorAction SilentlyContinue) { gh pr status; gh issue list --limit 10 } else { git remote -v; Write-Host ''; Write-Host 'Tip: winget install GitHub.cli  y luego  gh auth login' -ForegroundColor DarkGray }"
+            }
+        }
+    }
+
+    // ---------- 4. Calidad ----------
+    tab name="tests" {
+        pane split_direction="vertical" {
+            pane name="analyze" command="powershell" {
+                args "-NoLogo" "-NoExit" "-Command" "& 'C:/flutter/bin/flutter.bat' analyze"
+                start_suspended true
+            }
+            pane name="test" command="powershell" {
+                args "-NoLogo" "-NoExit" "-Command" "& 'C:/flutter/bin/flutter.bat' test"
+                start_suspended true
+            }
+        }
+    }
+
+    // ---------- 5. Logs del dispositivo Android ----------
+    tab name="logs" {
+        pane name="logcat" command="powershell" {
+            args "-NoLogo" "-NoExit" "-Command" "& \"$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe\" logcat -s flutter"
+            start_suspended true
+        }
+    }
+}

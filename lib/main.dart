@@ -28,7 +28,7 @@ import 'presentation/pages/navegacion_principal/navegacion_principal.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await dotenv.load(fileName: '.env');
+  await dotenv.load(fileName: 'assets/env');
   AppEnv.init();
 
   await initializeDateFormatting('es');
